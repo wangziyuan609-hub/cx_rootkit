@@ -6,6 +6,12 @@
 > 开源：本项目以 **GPL-3.0** 发布（见 [LICENSE](LICENSE)）；第三方声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 📥 **直接下载**（GitHub Release 资产，点链接即下载）：
+> 📱 **手机点链接下载不了？（黑屏、只剩 github.com 几个字母 / 卡在「正在下载… 0.00 KB」）**
+> 这是 Chrome 的「自定义标签页（Custom Tab）」或 GitHub App 接管链接的毛病，**不是链接坏了**。实测两种办法都行：
+> 1. 在卡住的页面点右上角 **⋮ →「在浏览器中打开」（或「在 Chrome 中打开」）**；
+> 2. 长按链接 →「复制链接」→ 打开 **Chrome 完整窗口** → 地址栏粘贴 → 回车，就会正常下载（实测 9.39 MB 完整下载，sha256 与 Release 一致）。
+> 若跳到 GitHub App：同样「复制链接」→ 用 Chrome 打开。
+
 - ⭐ **推荐：整合版（隐藏其他模块 · 单条目）** → [cx_rootkit-v3.2.0-integrated.zip](https://github.com/wangziyuan609-hub/cx_rootkit/releases/latest/download/cx_rootkit-v3.1.2-integrated.zip) —— 其他依赖模块（Vector / HMA-OSS）也一起刷入，并整合成一个条目。
 - **标准版（不隐藏其他模块）** → [cx_rootkit-v3.2.0-standard.zip](https://github.com/wangziyuan609-hub/cx_rootkit/releases/latest/download/cx_rootkit-v3.1.2-standard.zip) —— 3 个模块（cx_rootkit、zygisk_vector、hma_oss_zygisk）各自可见；⚠️ 深度测试和 bug 优化做得少，**不推荐**，优先用整合版。
 
