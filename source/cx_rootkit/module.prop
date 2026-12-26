@@ -1,0 +1,8 @@
+id=cx_rootkit
+name=学习通 Root 总包
+version=v3.2.0
+versionCode=320
+author=cx-rootkit
+description=核心考试防护单条目一键包：Vector v2.2 + HMA-OSS oss-179 + FocusCloak 1.1（含 FLAG_SECURE 清除）。内核模块列表只显示本条目；不含隐藏环境。
+entrypoint=org.frknkrc44.hma_oss.zygote.ZygoteEntry
+attachNativeLibs=false

@@ -1,0 +1,6 @@
+id=cx_rootkit
+name=学习通 Root 总包（标准版）
+version=v3.2.0-std
+versionCode=3200
+author=cx-rootkit
+description=核心考试防护标准一键包（多条目版）：Vector v2.2 + HMA-OSS oss-179 + FocusCloak 1.1（含 FLAG_SECURE 清除）。三个模块各自可见（不隐藏）；不含隐藏环境。
