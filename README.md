@@ -24,6 +24,7 @@
 
 - 核心 3 件：**FocusCloak 1.1**（自写 Xposed 模块：焦点/切屏防护 + 考试录屏重定向 + 黑帧替换 + **FLAG_SECURE 清除**，让截屏/录屏可用）、**Vector v2.2**（LSPosed 框架，跑 FocusCloak）、**HMA-OSS oss-179**（应用列表隐藏）。
 - **不含**隐藏环境（TEESim / SUSFS / fgetpriority / PIF / device_faker 等需自备，见 4.4），**不含** ScreenMind。
+- **实测亮点**：学习通**开着摄像头**（人脸/抓拍）时切到后台，监考端仍能正常收到考试画面（MediaProjection 被强制成学习通自己的 task 会话、切后台再由 PixelCopy seed / 上一帧补上；同类项目少见这层处理）。
 
 ---
 
