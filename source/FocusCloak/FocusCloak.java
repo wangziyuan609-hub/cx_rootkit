@@ -44,7 +44,7 @@ public class FocusCloak implements IXposedHookLoadPackage {
             hookSystemUi(lpparam);
             return;
         }
-        if (!pkg.equals("com.example.mockexam") && !pkg.equals("com.chaoxing.mobile")) return;
+        if (!pkg.equals("com.example.mockexam") && !pkg.equals("com.chaoxing.mobile") && !pkg.equals("com.cxrootkit.examcheck")) return;
 
         XposedBridge.log(TAG + ": loading hooks for " + pkg);
         hookFocus(pkg, lpparam);
@@ -1085,6 +1085,125 @@ public class FocusCloak implements IXposedHookLoadPackage {
         } catch (Throwable t) {
             XposedBridge.log(TAG + ": [FS] ViewRootImpl hook FAILED: " + t);
         }
+        boolean surfaceDone = false;
+        try {
+            Class<?> sv = XposedHelpers.findClassIfExists("android.view.SurfaceView", lpparam.classLoader);
+            if (sv != null) {
+                XposedBridge.hookAllMethods(sv, "setSecure", new XC_MethodHook() {
+                    @Override
+                    protected void beforeHookedMethod(MethodHookParam param) {
+                        try {
+                            if (param.args.length >= 1 && param.args[0] instanceof Boolean
+                                    && ((Boolean) param.args[0]).booleanValue()) {
+                                param.args[0] = Boolean.FALSE;
+                                XposedBridge.log(TAG + ": [FS] cleared SurfaceView.setSecure for " + pkg);
+                            }
+                        } catch (Throwable ignored) { }
+                    }
+                });
+                surfaceDone = true;
+            }
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + ": [FS] SurfaceView hook failed: " + t);
+        }
+        boolean captureCbDone = false;
+        try {
+            Class<?> actCls = XposedHelpers.findClassIfExists("android.app.Activity", lpparam.classLoader);
+            if (actCls != null) {
+                XposedBridge.hookAllMethods(actCls, "registerScreenCaptureCallback", new XC_MethodHook() {
+                    @Override
+                    protected void beforeHookedMethod(MethodHookParam param) {
+                        param.setResult(null);
+                        XposedBridge.log(TAG + ": [FS] swallowed registerScreenCaptureCallback for " + pkg);
+                    }
+                });
+                captureCbDone = true;
+            }
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + ": [FS] screen-capture callback hook failed: " + t);
+        }
+        boolean recCbDone = false;
+        try {
+            Class<?> wmi = XposedHelpers.findClassIfExists("android.view.WindowManagerImpl", lpparam.classLoader);
+            if (wmi != null) {
+                XposedBridge.hookAllMethods(wmi, "addScreenRecordingCallback", new XC_MethodHook() {
+                    @Override
+                    protected void beforeHookedMethod(MethodHookParam param) {
+                        param.setResult(null);
+                        XposedBridge.log(TAG + ": [FS] swallowed addScreenRecordingCallback for " + pkg);
+                    }
+                });
+                recCbDone = true;
+            }
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + ": [FS] screen-recording callback hook failed: " + t);
+        }
+        boolean wmgDone = false;
+        try {
+            Class<?> wmg = XposedHelpers.findClassIfExists("android.view.WindowManagerGlobal", lpparam.classLoader);
+            if (wmg != null) {
+                XC_MethodHook stripWmg = new XC_MethodHook() {
+                    @Override
+                    protected void beforeHookedMethod(MethodHookParam param) {
+                        for (Object a : param.args) {
+                            if (a instanceof WindowManager.LayoutParams) {
+                                stripSecure((WindowManager.LayoutParams) a, pkg, "WindowManagerGlobal");
+                            }
+                        }
+                    }
+                };
+                XposedBridge.hookAllMethods(wmg, "addView", stripWmg);
+                XposedBridge.hookAllMethods(wmg, "updateViewLayout", stripWmg);
+                wmgDone = true;
+            }
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + ": [FS] WindowManagerGlobal hook failed: " + t);
+        }
+        boolean scDone = false;
+        try {
+            Class<?> tx = XposedHelpers.findClassIfExists("android.view.SurfaceControl$Transaction", lpparam.classLoader);
+            if (tx != null) {
+                XC_MethodHook dropBool = new XC_MethodHook() {
+                    @Override
+                    protected void beforeHookedMethod(MethodHookParam param) {
+                        try {
+                            for (int i = 0; i < param.args.length; i++) {
+                                if (param.args[i] instanceof Boolean && ((Boolean) param.args[i]).booleanValue()) {
+                                    param.args[i] = Boolean.FALSE;
+                                }
+                            }
+                        } catch (Throwable ignored) { }
+                    }
+                };
+                XposedBridge.hookAllMethods(tx, "setSkipScreenshot", dropBool);
+                XposedBridge.hookAllMethods(tx, "setSecure", dropBool);
+                scDone = true;
+            }
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + ": [FS] SurfaceControl hook failed: " + t);
+        }
+        boolean sensDone = false;
+        try {
+            Class<?> viewCls = XposedHelpers.findClassIfExists("android.view.View", lpparam.classLoader);
+            if (viewCls != null) {
+                XposedBridge.hookAllMethods(viewCls, "setContentSensitivity", new XC_MethodHook() {
+                    @Override
+                    protected void beforeHookedMethod(MethodHookParam param) {
+                        try {
+                            if (param.args.length >= 1 && param.args[0] instanceof Integer) {
+                                param.args[0] = Integer.valueOf(2); // CONTENT_SENSITIVITY_NOT_SENSITIVE
+                            }
+                        } catch (Throwable ignored) { }
+                    }
+                });
+                sensDone = true;
+            }
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + ": [FS] View contentSensitivity hook failed: " + t);
+        }
+        XposedBridge.log(TAG + ": [CAP] " + pkg + ".flagSecure = window+vri surface=" + surfaceDone
+                + " screenCaptureCb=" + captureCbDone + " screenRecordCb=" + recCbDone
+                + " wmg=" + wmgDone + " surfaceControl=" + scDone + " contentSensitivity=" + sensDone);
         XposedBridge.log(TAG + ": [FS] FLAG_SECURE strip hooks installed for " + pkg);
     }
 
@@ -1153,7 +1272,7 @@ public class FocusCloak implements IXposedHookLoadPackage {
     }
 
     private static boolean isMediaProjectionTarget(String pkg) {
-        return "com.chaoxing.mobile".equals(pkg) || "com.example.captprobe".equals(pkg);
+        return "com.chaoxing.mobile".equals(pkg) || "com.example.captprobe".equals(pkg) || "com.cxrootkit.examcheck".equals(pkg);
     }
 
     private static boolean isTargetUid(int uid) {
@@ -1183,136 +1302,204 @@ public class FocusCloak implements IXposedHookLoadPackage {
         return false;
     }
 
+    private static volatile boolean systemUiHooksDone = false;
+
     private void hookSystemUi(XC_LoadPackage.LoadPackageParam lpparam) {
+        final ClassLoader cl = lpparam.classLoader;
+        final int sdk = android.os.Build.VERSION.SDK_INT;
+        if (systemUiHooksDone) { XposedBridge.log(TAG + ": [CAP] systemui hooks already installed in this process, skip"); return; }
+        XposedBridge.log(TAG + ": [CAP] systemui boot: sdk=" + sdk + " device="
+                + android.os.Build.MANUFACTURER + "/" + android.os.Build.MODEL
+                + " display=" + android.os.Build.DISPLAY);
+        if (sdk < 34) {
+            XposedBridge.log(TAG + ": [CAP] systemui.mp = SKIP (sdk<34; whole-screen MediaProjection by default)");
+            return;
+        }
         try {
-            Class<?> permissionClass = XposedHelpers.findClassIfExists(
+            Class<?> permissionClass = firstClass(cl,
                     "com.android.systemui.mediaprojection.permission.MediaProjectionPermissionActivity",
-                    lpparam.classLoader);
+                    "com.android.systemui.mediaprojection.MediaProjectionPermissionActivity",
+                    "com.android.systemui.media.MediaProjectionPermissionActivity");
+            if (permissionClass == null) {
+                for (String n : discoverClassNames(cl, "MediaProjectionPermissionActivity")) {
+                    Class<?> c = XposedHelpers.findClassIfExists(n, cl);
+                    if (c != null) { permissionClass = c; XposedBridge.log(TAG + ": [CAP] systemui.mp class by scan: " + n); break; }
+                }
+            }
             Class<?> projectionClass = XposedHelpers.findClassIfExists(
-                    "android.media.projection.IMediaProjection", lpparam.classLoader);
+                    "android.media.projection.IMediaProjection", cl);
             if (permissionClass == null || projectionClass == null) {
-                XposedBridge.log(TAG + ": [MP] permission classes not found");
+                XposedBridge.log(TAG + ": [CAP] systemui.mp = ABSENT (permissionClass=" + permissionClass
+                        + ", projection=" + projectionClass + ")");
                 return;
             }
 
-            // Force the "entire screen" branch; finish() below turns that token into a task session.
-            Class<?> delegateClass = XposedHelpers.findClassIfExists(
+            // --- optional: force the "entire screen" branch (AOSP 14+ ScreenShareOption flow) ---
+            Class<?> delegateClass = firstClass(cl,
                     "com.android.systemui.mediaprojection.permission.BaseMediaProjectionPermissionDialogDelegate",
-                    lpparam.classLoader);
-            Class<?> optionClass = XposedHelpers.findClassIfExists(
-                    "com.android.systemui.mediaprojection.permission.ScreenShareOption",
-                    lpparam.classLoader);
+                    "com.android.systemui.mediaprojection.permission.MediaProjectionPermissionDialogDelegate");
+            if (delegateClass == null) {
+                for (String n : discoverClassNames(cl, "MediaProjectionPermissionDialogDelegate")) {
+                    Class<?> c = XposedHelpers.findClassIfExists(n, cl);
+                    if (c != null) { delegateClass = c; break; }
+                }
+            }
+            Class<?> optionClass = firstClass(cl,
+                    "com.android.systemui.mediaprojection.permission.ScreenShareOption");
+            if (optionClass == null) {
+                for (String n : discoverClassNames(cl, "ScreenShareOption")) {
+                    Class<?> c = XposedHelpers.findClassIfExists(n, cl);
+                    if (c != null) { optionClass = c; break; }
+                }
+            }
+            boolean modeHooked = false;
             if (delegateClass != null && optionClass != null) {
                 try {
-                    final java.lang.reflect.Constructor<?> ctor = optionClass.getDeclaredConstructor(
-                            int.class, int.class, int.class, int.class, int.class, String.class, String.class);
+                    java.lang.reflect.Constructor<?> ctor = null;
+                    for (java.lang.reflect.Constructor<?> c : optionClass.getDeclaredConstructors()) {
+                        Class<?>[] p = c.getParameterTypes();
+                        if (p.length == 7 && p[0] == int.class && p[5] == String.class && p[6] == String.class) {
+                            ctor = c; break;
+                        }
+                    }
+                    if (ctor == null) {
+                        for (java.lang.reflect.Constructor<?> c : optionClass.getDeclaredConstructors()) {
+                            Class<?>[] p = c.getParameterTypes();
+                            if (p.length >= 2 && p[0] == int.class && p[p.length - 1] == String.class && p[p.length - 2] == String.class) {
+                                ctor = c; break;
+                            }
+                        }
+                    }
+                    if (ctor == null) throw new NoSuchMethodException("no suitable ScreenShareOption ctor");
                     ctor.setAccessible(true);
-                    XposedHelpers.findAndHookMethod(delegateClass, "getSelectedScreenShareOption",
-                            new XC_MethodHook() {
-                                @Override
-                                protected void beforeHookedMethod(MethodHookParam param) {
-                                    try {
-                                        int uid = XposedHelpers.getIntField(param.thisObject, "hostUid");
-                                        if (!isTargetUid(uid)) return;
-                                        param.setResult(ctor.newInstance(1, 0, 0, 0, 0, null, null));
-                                        XposedBridge.log(TAG + ": [MP] forced mode=1 for uid=" + uid);
-                                    } catch (Throwable t) {
-                                        XposedBridge.log(TAG + ": [MP] force mode failed: " + t);
-                                    }
+                    final java.lang.reflect.Constructor<?> fctor = ctor;
+                    XposedHelpers.findAndHookMethod(delegateClass, "getSelectedScreenShareOption", new XC_MethodHook() {
+                        @Override
+                        protected void beforeHookedMethod(MethodHookParam param) {
+                            try {
+                                int uid = XposedHelpers.getIntField(param.thisObject, "hostUid");
+                                if (!isTargetUid(uid)) return;
+                                Class<?>[] pt = fctor.getParameterTypes();
+                                Object[] oa = new Object[pt.length];
+                                for (int i = 0; i < pt.length; i++) {
+                                    if (pt[i] == int.class) oa[i] = Integer.valueOf(i == 0 ? 1 : 0);
+                                    else if (pt[i] == boolean.class) oa[i] = Boolean.FALSE;
+                                    else oa[i] = null;
                                 }
-                            });
+                                param.setResult(fctor.newInstance(oa));
+                                XposedBridge.log(TAG + ": [MP] forced mode=1 for uid=" + uid);
+                            } catch (Throwable t) {
+                                XposedBridge.log(TAG + ": [MP] force mode failed: " + t);
+                            }
+                        }
+                    });
+                    modeHooked = true;
                 } catch (Throwable t) {
                     XposedBridge.log(TAG + ": [MP] mode hook failed: " + t);
                 }
             }
 
-            XposedHelpers.findAndHookMethod(permissionClass, "finish", int.class, projectionClass,
-                    new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) {
-                            try {
-                                Object act = param.thisObject;
-                                Object pkgObj = XposedHelpers.getObjectField(act, "mPackageName");
-                                String pkg = pkgObj == null ? null : pkgObj.toString();
-                                if (!isMediaProjectionTarget(pkg)) return;
-                                Object proj = param.args[1];
-                                if (proj == null) return;
-                                int taskId = ((Activity) act).getTaskId();
-                                Class<?> cookieCls = XposedHelpers.findClass(
-                                        "android.app.ActivityOptions$LaunchCookie", lpparam.classLoader);
-                                java.lang.reflect.Constructor<?> ctor = cookieCls.getDeclaredConstructor(String.class);
-                                ctor.setAccessible(true);
-                                Object cookie = ctor.newInstance("focuscloak_force");
-                                XposedHelpers.callMethod(proj, "setLaunchCookie", cookie);
-                                XposedHelpers.callMethod(proj, "setTaskId", taskId);
-                                boolean review = XposedHelpers.getBooleanField(act, "mReviewGrantedConsentRequired");
-                                if (review && ((Integer) param.args[0]).intValue() != -1) {
-                                    param.args[0] = 2;
-                                }
-                                XposedBridge.log(TAG + ": [MP] forced task session pkg=" + pkg
-                                        + " taskId=" + taskId + " review=" + review);
-                            } catch (Throwable t) {
-                                XposedBridge.log(TAG + ": [MP] force task session failed: " + t);
-                            }
-                        }
-                    });
-
-            XposedHelpers.findAndHookMethod(permissionClass, "onCreate", Bundle.class,
-                    new XC_MethodHook() {
-                        @Override
-                        protected void afterHookedMethod(MethodHookParam param) {
-                            try {
-                                final Object act = param.thisObject;
-                                Object pkgObj = XposedHelpers.getObjectField(act, "mPackageName");
-                                final String pkg = pkgObj == null ? null : pkgObj.toString();
-                                if (!isMediaProjectionTarget(pkg)) return;
-                                final Handler h = new Handler(Looper.getMainLooper());
-                                h.postDelayed(new Runnable() {
-                                    int attempt = 0;
-
-                                    @Override
-                                    public void run() {
-                                        try {
-                                            if (act instanceof Activity && ((Activity) act).isFinishing()) return;
-                                            Object dialog = XposedHelpers.getObjectField(act, "mDialog");
-                                            if (dialog != null
-                                                    && (Boolean) XposedHelpers.callMethod(dialog, "isShowing")) {
-                                                Object delegate = XposedHelpers.getObjectField(dialog, "delegate");
-                                                Object binder = delegate == null ? null
-                                                        : XposedHelpers.getObjectField(delegate, "viewBinder");
-                                                Object start = binder == null ? null
-                                                        : XposedHelpers.getObjectField(binder, "startButton");
-                                                if (start instanceof View && ((View) start).isEnabled()) {
-                                                    ((View) start).performClick();
-                                                    XposedBridge.log(TAG + ": [MP] auto-clicked start button for " + pkg);
-                                                    return;
-                                                }
-                                            }
-                                            if (++attempt < 6) h.postDelayed(this, 500);
-                                        } catch (Throwable t) {
-                                            XposedBridge.log(TAG + ": [MP] auto-click failed: " + t);
-                                        }
+            boolean finishHooked = false;
+            try {
+                XposedHelpers.findAndHookMethod(permissionClass, "finish", int.class, projectionClass,
+                        new XC_MethodHook() {
+                            @Override
+                            protected void beforeHookedMethod(MethodHookParam param) {
+                                try {
+                                    Object act = param.thisObject;
+                                    Object pkgObj = XposedHelpers.getObjectField(act, "mPackageName");
+                                    String pkg = pkgObj == null ? null : pkgObj.toString();
+                                    if (!isMediaProjectionTarget(pkg)) return;
+                                    Object proj = param.args[1];
+                                    if (proj == null) return;
+                                    int taskId = ((Activity) act).getTaskId();
+                                    Class<?> cookieCls = XposedHelpers.findClass(
+                                            "android.app.ActivityOptions$LaunchCookie", cl);
+                                    java.lang.reflect.Constructor<?> ctor = cookieCls.getDeclaredConstructor(String.class);
+                                    ctor.setAccessible(true);
+                                    Object cookie = ctor.newInstance("focuscloak_force");
+                                    XposedHelpers.callMethod(proj, "setLaunchCookie", cookie);
+                                    XposedHelpers.callMethod(proj, "setTaskId", taskId);
+                                    boolean review = XposedHelpers.getBooleanField(act, "mReviewGrantedConsentRequired");
+                                    if (review && ((Integer) param.args[0]).intValue() != -1) {
+                                        param.args[0] = 2;
                                     }
-                                }, 500);
-                            } catch (Throwable t) {
-                                XposedBridge.log(TAG + ": [MP] onCreate hook failed: " + t);
+                                    XposedBridge.log(TAG + ": [MP] forced task session pkg=" + pkg
+                                            + " taskId=" + taskId + " review=" + review);
+                                } catch (Throwable t) {
+                                    XposedBridge.log(TAG + ": [MP] force task session failed: " + t);
+                                }
                             }
-                        }
-                    });
+                        });
+                finishHooked = true;
+            } catch (Throwable t) {
+                XposedBridge.log(TAG + ": [MP] finish hook failed: " + t);
+            }
 
-            XposedBridge.log(TAG + ": [MP] SystemUI hooks installed");
+            boolean clickHooked = false;
+            try {
+                XposedHelpers.findAndHookMethod(permissionClass, "onCreate", Bundle.class,
+                        new XC_MethodHook() {
+                            @Override
+                            protected void afterHookedMethod(MethodHookParam param) {
+                                try {
+                                    final Object act = param.thisObject;
+                                    Object pkgObj = XposedHelpers.getObjectField(act, "mPackageName");
+                                    final String pkg = pkgObj == null ? null : pkgObj.toString();
+                                    if (!isMediaProjectionTarget(pkg)) return;
+                                    final Handler h = new Handler(Looper.getMainLooper());
+                                    h.postDelayed(new Runnable() {
+                                        int attempt = 0;
+
+                                        @Override
+                                        public void run() {
+                                            try {
+                                                if (act instanceof Activity && ((Activity) act).isFinishing()) return;
+                                                Object dialog = XposedHelpers.getObjectField(act, "mDialog");
+                                                if (dialog != null
+                                                        && (Boolean) XposedHelpers.callMethod(dialog, "isShowing")) {
+                                                    Object delegate = XposedHelpers.getObjectField(dialog, "delegate");
+                                                    Object binder = delegate == null ? null
+                                                            : XposedHelpers.getObjectField(delegate, "viewBinder");
+                                                    Object start = binder == null ? null
+                                                            : XposedHelpers.getObjectField(binder, "startButton");
+                                                    if (start instanceof View && ((View) start).isEnabled()) {
+                                                        ((View) start).performClick();
+                                                        XposedBridge.log(TAG + ": [MP] auto-clicked start button for " + pkg);
+                                                        return;
+                                                    }
+                                                }
+                                                if (++attempt < 6) h.postDelayed(this, 500);
+                                            } catch (Throwable t) {
+                                                XposedBridge.log(TAG + ": [MP] auto-click failed: " + t);
+                                            }
+                                        }
+                                    }, 500);
+                                } catch (Throwable t) {
+                                    XposedBridge.log(TAG + ": [MP] onCreate hook failed: " + t);
+                                }
+                            }
+                        });
+                clickHooked = true;
+            } catch (Throwable t) {
+                XposedBridge.log(TAG + ": [MP] onCreate hook failed: " + t);
+            }
+
+            XposedBridge.log(TAG + ": [CAP] systemui.mp = class=" + permissionClass.getName()
+                    + " mode=" + modeHooked + " finish=" + finishHooked + " autoclick=" + clickHooked);
+            systemUiHooksDone = true;
+            discoverClassNames(cl, "MediaProjectionPermissionActivity");
         } catch (Throwable t) {
             XposedBridge.log(TAG + ": [MP] SystemUI hook install FAILED: " + t);
         }
     }
-
     /* ---------- IME spoof (2026-12-28, lazy context) ---------- */
     private static final Object IME_LOCK = new Object();
     private static volatile String imeIdCache;
     private static volatile android.view.inputmethod.InputMethodInfo imeInfoCache;
 
     private void hookIme(final String pkg, XC_LoadPackage.LoadPackageParam lpparam) {
-        if (!pkg.equals("com.chaoxing.mobile")) return;
+        if (!pkg.equals("com.chaoxing.mobile") && !pkg.equals("com.cxrootkit.examcheck")) return;
         final ClassLoader cl = lpparam.classLoader;
         try {
             XC_MethodHook secureHook = new XC_MethodHook() {
@@ -1485,5 +1672,56 @@ public class FocusCloak implements IXposedHookLoadPackage {
             XposedBridge.log(TAG + ": [IME] chaoxing IME not found");
             return null;
         }
+    }
+
+    /* ---------- multi-ROM class discovery helpers (2026-12-28) ---------- */
+    private static Class<?> firstClass(ClassLoader cl, String... names) {
+        for (String n : names) {
+            try {
+                Class<?> c = XposedHelpers.findClassIfExists(n, cl);
+                if (c != null) {
+                    XposedBridge.log(TAG + ": [CAP] class resolved: " + n);
+                    return c;
+                }
+            } catch (Throwable ignored) { }
+        }
+        return null;
+    }
+
+    private static Object getFieldRecursive(Object o, String name) {
+        if (o == null) return null;
+        for (Class<?> c = o.getClass(); c != null; c = c.getSuperclass()) {
+            try {
+                java.lang.reflect.Field f = c.getDeclaredField(name);
+                f.setAccessible(true);
+                return f.get(o);
+            } catch (Throwable ignored) { }
+        }
+        return null;
+    }
+
+    private static java.util.List<String> discoverClassNames(ClassLoader cl, String contains) {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        try {
+            Object pathList = getFieldRecursive(cl, "pathList");
+            Object elements = getFieldRecursive(pathList, "dexElements");
+            if (elements instanceof Object[]) {
+                for (Object el : (Object[]) elements) {
+                    Object dexFile = getFieldRecursive(el, "dexFile");
+                    if (dexFile == null) continue;
+                    Object en = XposedHelpers.callMethod(dexFile, "entries");
+                    if (!(en instanceof java.util.Enumeration)) continue;
+                    java.util.Enumeration<?> e = (java.util.Enumeration<?>) en;
+                    while (e.hasMoreElements()) {
+                        String n = String.valueOf(e.nextElement());
+                        if (n.contains(contains)) out.add(n);
+                    }
+                }
+            }
+            XposedBridge.log(TAG + ": [CAP] dex scan '" + contains + "' -> " + out);
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + ": [CAP] dex scan '" + contains + "' failed: " + t);
+        }
+        return out;
     }
 }

@@ -130,6 +130,34 @@ while [ "$(getprop sys.boot_completed 2>/dev/null)" != "1" ]; do
 done
 cx_say "boot_completed=$(getprop sys.boot_completed 2>/dev/null) after ${i}s wait"
 
+# ---- 2b) default: inject FocusCloak into ALL installed apps (global scope) ----
+if [ -x "$CLI" ]; then
+    _tries=0
+    while [ "$_tries" -lt 20 ]; do
+        _cnt=$(pm list packages 2>/dev/null | wc -l)
+        [ "${_cnt:-0}" -gt 20 ] && break
+        _tries=$((_tries + 1))
+        sleep 1
+    done
+    _all=""
+    for _p in $(pm list packages 2>/dev/null | sed 's/^package://'); do
+        case "$_p" in com.screenmind.focuscloak) continue ;; esac
+        _all="$_all $_p/0"
+    done
+    if [ -n "$_all" ]; then
+        out=$("$CLI" --json scope add com.screenmind.focuscloak $_all 2>&1)
+        rc=$?
+        if [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -Eq '"success"[[:space:]]*:[[:space:]]*true'; then
+            cx_say "vector scope add ALL apps: OK"
+        else
+            cx_say "FAIL vector scope add ALL apps: rc=$rc $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-200)"
+        fi
+    else
+        cx_say "vector scope add ALL apps: skipped (pm empty)"
+    fi
+fi
+
+
 # ---- 3) one more chance to install any missing app (in case customize.sh's pm failed) ----
 cx_install_missing() {
     pkg="$1"

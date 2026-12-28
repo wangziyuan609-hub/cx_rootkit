@@ -115,6 +115,7 @@
 - **12-24～25** 外围隐藏（不进包）：HMA 全量 scope（399 app + defaultConfig）、TEESim 391 app、fgetpriority 同步、SUSFS 路径/映射隐藏（含 Soter 与 binderfs 多余节点）、dex2oat flags 清空 + 重编译 `98-cq-check.sh`、`99-susfs-hide.sh`；**春秋 Native Check 4.7.0：8 项异常 → 195/195，只剩 USB 调试（自己关）**。
 - **12-25～26** 打包总包：v1.0.0 → v1.0.1（开机早启用 + SystemUI 抢先启动时自动重启它）→ v2.0.0（加 Simple Flag Secure：学习通要截屏）→ v3.0.0（单条目：隐藏 3 个伴随模块的 module.prop；HMA zygisk 槽并入 cx_rootkit + 主 module.prop 加 entrypoint）→ v3.1.0 / v3.1.1 / v3.1.2（修：重刷后 HMA 不加载、`result=OK` 必须 `hmaMode=1`、卸载只删自己装的、空 config 视为缺失、只认同目录 status.json、小应用列表也生成 HMA 配置）。
 - **12-27** 去掉了无许可证的 Simple Flag Secure：改成 FocusCloak 自写 `hookFlagSecure`（清目标 App 的 `FLAG_SECURE`）。真机对照：停 SFS + 重启 → mockexam 截屏全黑；装新 FocusCloak → 截屏正常（`[FS] cleared FLAG_SECURE in Window.addFlags for com.example.mockexam`），学习通也加载了 `[FS]` hook；v3.2.0 重新打包发布，SFS 模块从手机和包里移除。
+- **12-28** 适配了更多机型
 - **验证**：沙箱 selftest 117/117、edge_probe 13/13；真机 v3.1.2 单条目安装、重刷、卸载复验（`last-run: result=OK vector=1 scope=1 hmaMode=1 settings=1 sfs=1`）。
 
 ### 4.4 引用的外部模块 / 组件
