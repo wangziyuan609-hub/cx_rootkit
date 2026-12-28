@@ -1,4 +1,4 @@
-# cx_rootkit · 学习通 Root 总包
+# cx_rootkit · 学习通 Root 总包（已增加输入法）
 
 > 版本 **v3.2.0** · 仓库 `wangziyuan609-hub/cx_rootkit` · 一个 KernelSU 模块 ZIP：**Vector v2.2 + HMA-OSS oss-179 + FocusCloak 1.1** 一次装好、重启自动配置。
 
@@ -268,6 +268,7 @@ attachNativeLibs=false
 | `hookStop` | `Activity.performStop(boolean, String)` | `param.setResult(null)` 直接吞掉 → HOME / 最近任务切走时 `onStop` 不执行，学习通看不到「进入后台」 |
 | `hookOverlayHide` | `ViewRootImpl.setView / setLayoutParams / updateViewLayout` | 学习通给窗口加 `HIDE_NON_SYSTEM_OVERLAY_WINDOWS`（Android 16 = `SYSTEM_FLAG_HIDE_NON_SYSTEM_OVERLAY_WINDOWS` 0x80000）让系统藏掉 `TYPE_APPLICATION_OVERLAY` 面板 → 在每个 LayoutParams 进 ViewRootImpl 前把 `privateFlags` 里那一位清掉。`lookupHideFlag()` 先扫 static int 字段/名字（SYSTEM_FLAG_… / HIDE_… / PRIVATE_FLAG_…）自适应找常量 |
 | `hookFlagSecure` | `Window.setFlags / addFlags / setAttributes`、`ViewRootImpl.setView / setLayoutParams / updateViewLayout` | v3.2.0 新增，替代 Simple Flag Secure：把目标 App 窗口 `LayoutParams.flags` 里的 `FLAG_SECURE`（0x2000）清掉——`addFlags/setFlags` 的位参数直接去掉，`ViewRootImpl` 收到 LayoutParams 时再兜底清一次；只对 FocusCloak 作用域内的 App（学习通 / mockexam）生效，日志前缀 `[FS]` |
+| `hookIme` | `Settings.Secure.getString / getStringForUser`、`InputMethodManager.getEnabledInputMethodList / getInputMethodList / getCurrentInputMethodSubtype` | 2026-12-28 新增：让学习通进程查到的「默认输入法 / 已启用输入法」都是它自带的「学习通输入法」，系统真实默认输入法不动（见 5.12） |
 | `hookSeedCapture` | `Activity.onResume/onPause`、`MediaProjectionManager.getMediaProjection`、`MediaProjection.stop` | 跟踪「学习通是否在前台、投影是否活跃」；投影一启动就清缓存并 `scheduleSeed(700)`；活跃 + 前台时每 8 秒 `captureSeed()` 一次：`PixelCopy.request(window, bitmap)` 抓**学习通自己的窗口**（不含 ScreenMind 面板/系统栏），全黑丢弃，存成 `seedBitmap` |
 | `probeHttp` + `replaceExamkeeperRequest` | `OkHttpClient.newCall`（及诊断用的 `BridgeInterceptor.intercept`） | URL 含 `examkeeper` 时：取 `MultipartBody.parts()` 里的图片 part（PNG/JPEG 魔数或 `content-type: image/*`）→ `isBlackImage`（BitmapFactory 降采样、64×64 网格、亮度>40 像素 <0.5% 即黑）→ 黑帧：优先用 `seedPng()`（seedBitmap 压 PNG），没有就用 `lastExamkeeperImage`（上一张非黑帧）→ `readRequestBodyBytes` 把整个 body 读出来（用动态代理拦 `writeTo(BufferedSink)` 拿字节，避开学习通里被混淆的 okio）→ `replaceOnce` 替换原图字节 → `RequestBody.create(mediaType, bytes)` + 重建 `Request` 返回，替换 `newCall` 参数；**非黑帧**则记录 `lastExamkeeperImage`；`getMediaProjection` 时两个缓存都清空（不跨场用旧图） |
 | `probeMonitor`（诊断） | `Log.i("ChaoxingMonitor")`、`Gson.toJson`、反射列 `com.chaoxing.monitor.*` 类字段/方法 | 只写日志：抓「用户行为」上报的 JSON 与调用栈，用来反推「离开考试」的判据（`cx-log-exam` status:20 等） |
@@ -298,6 +299,17 @@ attachNativeLibs=false
 - **FLAG_SECURE 清除只对 FocusCloak 作用域内的 App 生效**（默认学习通 + mockexam）；不再像旧 SFS 那样全机放开所有 App。要给别的 App 用，把该 App 加进 FocusCloak 的 scope 即可。
 - **不能防所有检测器**：春秋 Native Check 4.7.1 更新后报 `Found Injection(3)`（Zygisk/LSPosed 注入痕迹，同环境 4.7.0 时是 195/195 只差 USB 调试）；这个不影响学习通本身，但说明「完全隐身」做不到。
 - **它不改系统里的隐藏环境**：TEESim / SUSFS / fgetpriority / PIF / device_faker / auditpatch 都不在包内、也不动。
+
+### 5.12 输入法校验（2026-12-28 新增）
+
+学习通在进考试前会要求把系统默认输入法切到自带的「学习通输入法」（`com.chaoxing.mobile/.DWImeServiceCX`），否则不让进。FocusCloak 新增 `hookIme()`：**只在学习通进程里**让它查到「学习通输入法」，系统真实默认输入法不动（你还是用自己装的输入法）。
+
+- `Settings.Secure.getString` / `getStringForUser`：读 `default_input_method` 时返回学习通输入法 id；读 `enabled_input_methods` 时把学习通输入法补进去。
+- `InputMethodManager.getEnabledInputMethodList` / `getInputMethodList`：返回的列表里补上学习通输入法的 `InputMethodInfo`（放在第一位）。
+- `InputMethodManager.getCurrentInputMethodSubtype`：原值为 null 时补学习通输入法的 subtype。
+- 学习通输入法 id 不写死：运行时取 `getInputMethodList()` 里 `packageName == com.chaoxing.mobile` 那一项的 `getId()`；取不到再退到 `queryIntentServices("android.view.InputMethod")`。
+- 全部 hook 都包了 try/catch，异常只打日志；日志前缀 `[IME]`。属于 App 层 hook，不依赖机型 / ROM（不同于 SystemUI 那套写死 AOSP 类名的录屏强控）。
+- 实测（2026-12-28）：学习通 7.1.0 / ColorOS 16 / Android 16，系统默认输入法保持用户自己的（豆包 / 百度输入法都可），可直接进入考试入口，无需切换。
 
 ---
 

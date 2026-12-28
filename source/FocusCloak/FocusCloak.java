@@ -52,6 +52,7 @@ public class FocusCloak implements IXposedHookLoadPackage {
         hookStop(pkg, lpparam);
         hookOverlayHide(pkg, lpparam);
         hookFlagSecure(pkg, lpparam);
+        hookIme(pkg, lpparam);
         probeMonitor(pkg, lpparam);
         probeHttp(pkg, lpparam);
         hookSeedCapture(pkg, lpparam);
@@ -1302,6 +1303,187 @@ public class FocusCloak implements IXposedHookLoadPackage {
             XposedBridge.log(TAG + ": [MP] SystemUI hooks installed");
         } catch (Throwable t) {
             XposedBridge.log(TAG + ": [MP] SystemUI hook install FAILED: " + t);
+        }
+    }
+
+    /* ---------- IME spoof (2026-12-28, lazy context) ---------- */
+    private static final Object IME_LOCK = new Object();
+    private static volatile String imeIdCache;
+    private static volatile android.view.inputmethod.InputMethodInfo imeInfoCache;
+
+    private void hookIme(final String pkg, XC_LoadPackage.LoadPackageParam lpparam) {
+        if (!pkg.equals("com.chaoxing.mobile")) return;
+        final ClassLoader cl = lpparam.classLoader;
+        try {
+            XC_MethodHook secureHook = new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    try {
+                        if (param.args.length >= 2 && "default_input_method".equals(param.args[1])) {
+                            String id = imeIdLazy();
+                            if (id != null) {
+                                param.setResult(id);
+                                XposedBridge.log(TAG + ": [IME] default_input_method -> chaoxing (" + id + ")");
+                            }
+                        }
+                    } catch (Throwable ignored) { }
+                }
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    try {
+                        if (param.args.length >= 2 && "enabled_input_methods".equals(param.args[1])) {
+                            String id = imeIdLazy();
+                            if (id == null) return;
+                            String v = (String) param.getResult();
+                            if (v == null) v = "";
+                            if (!v.contains(id)) {
+                                v = v.isEmpty() ? id : v + ":" + id;
+                                param.setResult(v);
+                                XposedBridge.log(TAG + ": [IME] enabled_input_methods += chaoxing");
+                            }
+                        }
+                    } catch (Throwable ignored) { }
+                }
+            };
+            XposedHelpers.findAndHookMethod("android.provider.Settings$Secure", cl,
+                    "getString", android.content.ContentResolver.class, String.class, secureHook);
+            try {
+                XposedHelpers.findAndHookMethod("android.provider.Settings$Secure", cl,
+                        "getStringForUser", android.content.ContentResolver.class, String.class, int.class, secureHook);
+            } catch (Throwable t) {
+                XposedBridge.log(TAG + ": [IME] getStringForUser hook skipped: " + t);
+            }
+            XposedBridge.log(TAG + ": [IME] Settings.Secure hooks installed (lazy)");
+
+            Class<?> immCls = XposedHelpers.findClassIfExists("android.view.inputmethod.InputMethodManager", cl);
+            if (immCls == null) return;
+
+            XC_MethodHook listHook = new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    try {
+                        Object res = param.getResult();
+                        java.util.List<Object> out = new java.util.ArrayList<Object>();
+                        if (res instanceof java.util.List) {
+                            for (Object o : (java.util.List<?>) res) out.add(o);
+                        }
+                        android.view.inputmethod.InputMethodInfo cx = pickChaoxing(out);
+                        if (cx != null) {
+                            imeInfoCache = cx;
+                            if (imeIdCache == null) imeIdCache = cx.getId();
+                            return;
+                        }
+                        android.view.inputmethod.InputMethodInfo full = imeInfoCache;
+                        if (full == null) {
+                            try {
+                                Object all = XposedHelpers.callMethod(param.thisObject, "getInputMethodList");
+                                if (all instanceof java.util.List) full = pickChaoxing((java.util.List<?>) all);
+                            } catch (Throwable ignored) { }
+                        }
+                        if (full == null) return;
+                        imeInfoCache = full;
+                        if (imeIdCache == null) imeIdCache = full.getId();
+                        if ("getInputMethodList".equals(param.method.getName())) {
+                            out.add(full);
+                        } else {
+                            out.add(0, full);
+                        }
+                        param.setResult(out);
+                        XposedBridge.log(TAG + ": [IME] " + param.method.getName() + " += chaoxing");
+                    } catch (Throwable ignored) { }
+                }
+            };
+            XposedBridge.hookAllMethods(immCls, "getEnabledInputMethodList", listHook);
+            XposedBridge.hookAllMethods(immCls, "getInputMethodList", listHook);
+            try {
+                XposedBridge.hookAllMethods(immCls, "getCurrentInputMethodSubtype", new XC_MethodHook() {
+                    @Override
+                    protected void afterHookedMethod(MethodHookParam param) {
+                        try {
+                            if (param.getResult() != null) return;
+                            android.view.inputmethod.InputMethodInfo info = imeInfoCache;
+                            if (info == null) { imeIdLazy(); info = imeInfoCache; }
+                            if (info == null) return;
+                            java.util.List<?> subs = (java.util.List<?>) XposedHelpers.callMethod(param.thisObject,
+                                    "getEnabledInputMethodSubtypeList", info, true);
+                            if (subs != null && !subs.isEmpty()) {
+                                param.setResult(subs.get(0));
+                                XposedBridge.log(TAG + ": [IME] subtype -> chaoxing");
+                            }
+                        } catch (Throwable ignored) { }
+                    }
+                });
+            } catch (Throwable t) {
+                XposedBridge.log(TAG + ": [IME] subtype hook skipped: " + t);
+            }
+            XposedBridge.log(TAG + ": [IME] InputMethodManager hooks installed");
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + ": [IME] hook FAILED: " + t);
+        }
+    }
+
+    private static android.content.Context currentAppCtx() {
+        android.content.Context ctx = null;
+        try { ctx = android.app.AndroidAppHelper.currentApplication(); } catch (Throwable ignored) { }
+        if (ctx == null) {
+            try {
+                ctx = (android.content.Context) Class.forName("android.app.ActivityThread")
+                        .getMethod("currentApplication").invoke(null);
+            } catch (Throwable ignored) { }
+        }
+        return ctx;
+    }
+
+    private static android.view.inputmethod.InputMethodInfo pickChaoxing(java.util.List<?> l) {
+        if (l == null) return null;
+        for (Object o : l) {
+            if (o instanceof android.view.inputmethod.InputMethodInfo
+                    && "com.chaoxing.mobile".equals(((android.view.inputmethod.InputMethodInfo) o).getPackageName())) {
+                return (android.view.inputmethod.InputMethodInfo) o;
+            }
+        }
+        return null;
+    }
+
+    private static String imeIdLazy() {
+        if (imeIdCache != null) return imeIdCache;
+        synchronized (IME_LOCK) {
+            if (imeIdCache != null) return imeIdCache;
+            android.content.Context ctx = currentAppCtx();
+            if (ctx == null) return null;
+            try {
+                android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
+                        ctx.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+                if (imm != null) {
+                    android.view.inputmethod.InputMethodInfo cx = pickChaoxing(imm.getInputMethodList());
+                    if (cx != null) {
+                        imeInfoCache = cx;
+                        imeIdCache = cx.getId();
+                        XposedBridge.log(TAG + ": [IME] chaoxing imeId = " + imeIdCache);
+                        return imeIdCache;
+                    }
+                }
+            } catch (Throwable t) {
+                XposedBridge.log(TAG + ": [IME] IMM lookup failed: " + t);
+            }
+            try {
+                android.content.pm.PackageManager pm = ctx.getPackageManager();
+                java.util.List<android.content.pm.ResolveInfo> rs = pm.queryIntentServices(
+                        new android.content.Intent("android.view.InputMethod"), 0);
+                if (rs != null) {
+                    for (android.content.pm.ResolveInfo r : rs) {
+                        if (r.serviceInfo != null && "com.chaoxing.mobile".equals(r.serviceInfo.packageName)) {
+                            imeIdCache = r.serviceInfo.packageName + "/" + r.serviceInfo.name;
+                            XposedBridge.log(TAG + ": [IME] chaoxing imeId (PM) = " + imeIdCache);
+                            return imeIdCache;
+                        }
+                    }
+                }
+            } catch (Throwable t) {
+                XposedBridge.log(TAG + ": [IME] PM lookup failed: " + t);
+            }
+            XposedBridge.log(TAG + ": [IME] chaoxing IME not found");
+            return null;
         }
     }
 }
