@@ -3,6 +3,7 @@
 > 版本 **v3.2.0** · 仓库 `wangziyuan609-hub/cx_rootkit` · 一个 KernelSU 模块 ZIP：**Vector v2.2 + HMA-OSS oss-179 + FocusCloak 1.1** 一次装好、重启自动配置。
 
 > **v3.2.0 变更**：去掉了没有许可证的第三方 **Simple Flag Secure**（SFS），改由自写的 **FocusCloak `hookFlagSecure`** 清掉目标 App（学习通 / mockexam）窗口的 `FLAG_SECURE` 位——截屏/录屏正常，且只对 FocusCloak 作用域内的 App 生效（不再全机放开）。不再打包 SFS 二进制，包内只剩 Vector（GPL-3.0）+ HMA-OSS（AGPL-3.0）+ 自写代码。
+> **修复（12-30）**：HMA-OSS 的「全局隐藏」**不再作用于桌面（launcher）** —— 排除名单加入各品牌桌面包名（小米/HyperOS `com.miui.home`、ColorOS `com.oppo.launcher`、OriginOS `com.bbk.launcher2`、HarmonyOS `com.huawei.android.launcher` 等）+ 动态读取系统 HOME 应用；旧配置若把桌面/受保护包写进 scope，重新刷入时自动备份并重建。桌面图标不会再被隐藏。
 > 开源：本项目以 **GPL-3.0** 发布（见 [LICENSE](LICENSE)）；第三方声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 📥 **直接下载**（GitHub Release 资产，点链接即下载）：

@@ -31,7 +31,26 @@ fi
 # permission controllers / our own management apps and hiding utilities).
 EXCLUDE="com.android.systemui
 com.android.launcher
+com.android.launcher2
 com.android.launcher3
+com.miui.home
+com.mi.android.globallauncher
+com.oppo.launcher
+com.coloros.launcher
+com.oneplus.launcher
+net.oneplus.launcher
+com.bbk.launcher2
+com.vivo.launcher
+com.huawei.android.launcher
+com.hihonor.android.launcher
+com.sec.android.app.launcher
+com.google.android.apps.nexuslauncher
+com.motorola.launcher3
+com.nothing.launcher
+com.sonymobile.home
+com.lge.launcher3
+com.transsion.hilauncher
+com.teslacoilsw.launcher
 com.android.packageinstaller
 com.google.android.packageinstaller
 com.android.permissioncontroller
@@ -54,6 +73,26 @@ com.screenmind.app
 com.screenmind.focuscloak
 org.frknkrc44.hma_oss
 org.matrix.vector.manager"
+
+# Also exclude every HOME launcher installed on this device (OEM desktop names vary).
+# Otherwise the desktop ends up in scope, receives the "hide sensitive apps" template,
+# and desktop icons of hidden apps (SukiSU, Termux, HMA manager, ...) vanish.
+if command -v cmd >/dev/null 2>&1; then
+    for _lp in $(cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null \
+            | tr -d '\r' | awk -F/ 'NF>=2 && $1 ~ /^[A-Za-z0-9_.]+$/ {print $1}' | sort -u); do
+        case "$EXCLUDE" in
+            *"
+$_lp"*) : ;;
+            *) EXCLUDE="$EXCLUDE
+$_lp" ;;
+        esac
+    done
+fi
+
+if [ "$1" = "--print-exclude" ]; then
+    printf '%s\n' "$EXCLUDE" | grep -E '^[A-Za-z0-9_.]+$' | sort -u
+    exit 0
+fi
 
 TMP_PKGS="${OUT}.pkgs.$$"
 TMP_EXCL="${OUT}.excl.$$"

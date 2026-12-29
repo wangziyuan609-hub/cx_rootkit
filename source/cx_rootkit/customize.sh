@@ -118,15 +118,34 @@ cx_seed_hma() {
         # v3.1.2: only a NON-EMPTY config counts as existing (an empty file is a
         # failed/pending write and gets re-seeded).
         if [ -s "$d/config.json" ]; then
-            cx_say "- 检测到已有 HMA 配置（$d/config.json）：保留原样，不改动"
-            # Adopt the default dir created by an older kit (v3.1.0/v3.1.1 wrote
-            # no ownership marker) so uninstall still removes it.
-            if [ "$d" = "$CX_ROOT/data/misc/hide_my_applist_cxkit" ]; then
-                cx_mark_owned "$d"
+            # v3.2.0-fix: old configs scoped OEM launchers too -> hiding sensitive apps
+            # from the desktop hid their icons. If any launcher/protected package is in
+            # the scope of the existing config, back it up and regenerate.
+            _cx_bad_scope=0
+            _cx_exc=$(sh "$MODPATH/scripts/gen_hma_config.sh" --print-exclude 2>/dev/null)
+            for _cx_p in $_cx_exc; do
+                if grep -q "\"$_cx_p\"[[:space:]]*:" "$d/config.json" 2>/dev/null; then
+                    _cx_bad_scope=1
+                    break
+                fi
+            done
+            if [ "$_cx_bad_scope" -eq 1 ]; then
+                cx_say "- 旧 HMA 配置的 scope 含桌面/受保护包：备份后重新生成（修复桌面图标被隐藏）"
+                cp -f "$d/config.json" "$d/config.json.bak_$(date +%s 2>/dev/null || echo old)" 2>/dev/null
+                : > "$d/config.json"
+                [ -z "$existing" ] && existing="$d"
+            else
+                cx_say "- 检测到已有 HMA 配置（$d/config.json）：保留原样，不改动"
+                # Adopt the default dir created by an older kit (v3.1.0/v3.1.1 wrote
+                # no ownership marker) so uninstall still removes it.
+                if [ "$d" = "$CX_ROOT/data/misc/hide_my_applist_cxkit" ]; then
+                    cx_mark_owned "$d"
+                fi
+                return 0
             fi
-            return 0
+        else
+            [ -z "$existing" ] && existing="$d"
         fi
-        [ -z "$existing" ] && existing="$d"
     done
 
     dest="${existing:-$CX_ROOT/data/misc/hide_my_applist_cxkit}"
