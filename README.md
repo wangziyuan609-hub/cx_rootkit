@@ -1,20 +1,22 @@
 # cx_rootkit · 学习通 Root 总包（已增加输入法）
 
-> 版本 **v3.2.0** · 仓库 `wangziyuan609-hub/cx_rootkit` · 一个 KernelSU 模块 ZIP：**Vector v2.2 + HMA-OSS oss-179 + FocusCloak 1.1** 一次装好、重启自动配置。
+> 版本 **v3.2.0** · 仓库 `wangziyuan609-hub/cx_rootkit` · KernelSU 模块 ZIP。**⭐ 主推「无隐藏版」：Vector v2.2 + FocusCloak 1.1（不含 HMA-OSS，不做应用列表隐藏）**；另附含 HMA-OSS 全局隐藏的整合版 / 标准版 / 全局注入版（**备选**）。
 
 > **v3.2.0 变更**：去掉了没有许可证的第三方 **Simple Flag Secure**（SFS），改由自写的 **FocusCloak `hookFlagSecure`** 清掉目标 App（学习通 / mockexam）窗口的 `FLAG_SECURE` 位——截屏/录屏正常，且只对 FocusCloak 作用域内的 App 生效（不再全机放开）。不再打包 SFS 二进制，包内只剩 Vector（GPL-3.0）+ HMA-OSS（AGPL-3.0）+ 自写代码。
+> **新增（12-30）**：新增 **无隐藏版** `cx_rootkit-v3.2.0-nohide.zip` —— 把 **HMA-OSS 去掉**，不做任何应用列表隐藏，**设为主推**；原来的整合版 / 标准版 / 全局注入版保留为**备选**。
 > **修复（12-30）**：HMA-OSS 的「全局隐藏」**不再作用于桌面（launcher）** —— 排除名单加入各品牌桌面包名（小米/HyperOS `com.miui.home`、ColorOS `com.oppo.launcher`、OriginOS `com.bbk.launcher2`、HarmonyOS `com.huawei.android.launcher` 等）+ 动态读取系统 HOME 应用；旧配置若把桌面/受保护包写进 scope，重新刷入时自动备份并重建。桌面图标不会再被隐藏。
 > 开源：本项目以 **GPL-3.0** 发布（见 [LICENSE](LICENSE)）；第三方声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 📥 **直接下载**（GitHub Release 资产，点链接即下载）：
-> ⚠️ **下载遇到 404 / 黑屏（只有几个英文字母）？** 说明地址里的文件名不对——旧版 `v3.1.2` 的链接已随旧 Release 删除。请确认链接地址末尾的文件名是 `cx_rootkit-v3.2.0-integrated.zip` 或 `cx_rootkit-v3.2.0-standard.zip`。
+> ⚠️ **下载遇到 404 / 黑屏（只有几个英文字母）？** 说明地址里的文件名不对——旧版 `v3.1.2` 的链接已随旧 Release 删除。请确认链接地址末尾的文件名是 `cx_rootkit-v3.2.0-nohide.zip`、`cx_rootkit-v3.2.0-integrated.zip`、`cx_rootkit-v3.2.0-standard.zip` 等（以本 Release 资产为准）。
 
-- ⭐ **推荐：整合版（隐藏其他模块 · 单条目）** → [cx_rootkit-v3.2.0-integrated.zip](https://github.com/wangziyuan609-hub/cx_rootkit/releases/latest/download/cx_rootkit-v3.2.0-integrated.zip) —— 其他依赖模块（Vector / HMA-OSS）也一起刷入，并整合成一个条目。
-- **标准版（不隐藏其他模块）** → [cx_rootkit-v3.2.0-standard.zip](https://github.com/wangziyuan609-hub/cx_rootkit/releases/latest/download/cx_rootkit-v3.2.0-standard.zip) —— 3 个模块（cx_rootkit、zygisk_vector、hma_oss_zygisk）各自可见；⚠️ 深度测试和 bug 优化做得少，**不推荐**，优先用整合版。
-- ⚠️ **全局注入版（不建议 · 按需使用）** → [cx_rootkit-v3.2.0-global.zip](https://github.com/wangziyuan609-hub/cx_rootkit/releases/latest/download/cx_rootkit-v3.2.0-global.zip) —— 内容同整合版，但**开机默认把 FocusCloak 注入全部已安装 App（全局 scope）**。**不建议**：有需要再用，可能会被应用查到。
-> 主推 **整合版**（标准版同理）：已含 **学习通内置输入法校验绕过（hookIme）** 与多机型适配；默认 FocusCloak 作用域只有 学习通 + SystemUI，**不会全局注入**。
+- ⭐ **主推 · 无隐藏版（不含 HMA-OSS · 不做应用列表隐藏）** → [cx_rootkit-v3.2.0-nohide.zip](https://github.com/wangziyuan609-hub/cx_rootkit/releases/latest/download/cx_rootkit-v3.2.0-nohide.zip) —— **无隐藏**：**已去掉 HMA-OSS**，不隐藏应用列表（学习通枚举到的是真实列表）；只保留 **Vector v2.2 + FocusCloak 1.1**，单条目整合、含 hookIme 输入法校验绕过与多机型适配。
+- **备选：整合版（含 HMA-OSS 全局隐藏 · 隐藏其他模块 · 单条目）** → [cx_rootkit-v3.2.0-integrated.zip](https://github.com/wangziyuan609-hub/cx_rootkit/releases/latest/download/cx_rootkit-v3.2.0-integrated.zip) —— 含 HMA-OSS，开机按默认模板生成全局隐藏配置（对除排除名单外的 App 隐藏敏感应用列表）；Vector / HMA-OSS 一起刷入并整合成一个条目。
+- **备选：标准版（含 HMA-OSS 全局隐藏 · 不隐藏其他模块）** → [cx_rootkit-v3.2.0-standard.zip](https://github.com/wangziyuan609-hub/cx_rootkit/releases/latest/download/cx_rootkit-v3.2.0-standard.zip) —— 3 个模块（cx_rootkit、zygisk_vector、hma_oss_zygisk）各自可见；⚠️ 深度测试和 bug 优化做得少，**不推荐**。
+- ⚠️ **备选：全局注入版（含 HMA-OSS 全局隐藏 + FocusCloak 全局注入，不建议 · 按需使用）** → [cx_rootkit-v3.2.0-global.zip](https://github.com/wangziyuan609-hub/cx_rootkit/releases/latest/download/cx_rootkit-v3.2.0-global.zip) —— 内容同整合版，但**开机默认把 FocusCloak 注入全部已安装 App（全局 scope）**。**不建议**：有需要再用，可能会被应用查到。
 
-> 说明：正文第四、五节按**整合版（单条目）**描述；标准版只是不隐藏、不合并伴随模块，其余相同。源码在 [`source/`](source/)。
+> **主推 = 无隐藏版**：已含 **学习通内置输入法校验绕过（hookIme）** 与多机型适配；默认 FocusCloak 作用域只有 学习通 + SystemUI，**不会全局注入**。它**不含 HMA-OSS**，所以**不做应用列表隐藏**。
+> 说明：正文第四、五节按**含 HMA-OSS 的整合版（单条目）**描述；**无隐藏版** = 整合版去掉 HMA-OSS（没有 `payload/hma`、`scripts/gen_hma_config.sh`、`config/`、`post-fs-data.sh`，`module.prop` 不带 HMA entrypoint），其余相同；标准版只是不隐藏、不合并伴随模块，其余相同。源码在 [`source/`](source/)（无隐藏版：`source/cx_rootkit_nohide/`，可重新打包）。
 ### 标准版是给谁准备的？—— 给「想用原模块」的人
 
 标准版主要就是给**想用原模块的人**准备的：它不隐藏、不合并任何东西，刷完后 KernelSU 里会直接显示原版的 **Vector（zygisk_vector）** 和 **HMA-OSS（hma_oss_zygisk）** 两个独立模块（外加 `cx_rootkit` 的配置脚本模块），可以单独开关、单独更新。想单独下载原模块也可以（本 Release 也附了这两个原模块包）：
@@ -41,6 +43,7 @@
 **一个 KernelSU 模块：刷一次、重启一次，自动装好并配置 3 个部件，用来规避学习通（学习系统）考试期间的全部检测**——焦点/切屏、录屏/黑帧、截屏限制、监考浮层、应用列表枚举，全包在一只 ZIP 里，不用逐个打开管理器点选。（**必须 root**；推荐 **KernelSU 系 root 管理器**：实测 SukiSU Ultra，官方 KernelSU / KernelSU Next 理论兼容）
 
 - 核心 3 件：**FocusCloak 1.1**（自写 Xposed 模块：焦点/切屏防护 + 考试录屏重定向 + 黑帧替换 + **FLAG_SECURE 清除**，让截屏/录屏可用）、**Vector v2.2**（LSPosed 框架，跑 FocusCloak）、**HMA-OSS oss-179**（应用列表隐藏）。
+- **无隐藏版**只有 2 件：**Vector v2.2 + FocusCloak 1.1** —— 不含 HMA-OSS、不做应用列表隐藏（「应用列表枚举」这一项在无隐藏版里不处理）。
 - **不含**隐藏环境（TEESim / SUSFS / fgetpriority / PIF / device_faker 等需自备，见 4.4），**不含** ScreenMind。
 - **实测亮点**：学习通**开着摄像头**（人脸/抓拍）时切到后台，监考端仍能正常收到考试画面（MediaProjection 被强制成学习通自己的 task 会话、切后台再由 PixelCopy seed / 上一帧补上；同类项目少见这层处理）。
 

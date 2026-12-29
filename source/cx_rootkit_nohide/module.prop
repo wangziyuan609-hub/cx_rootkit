@@ -1,0 +1,6 @@
+id=cx_rootkit
+name=学习通 Root 总包（无隐藏）
+version=v3.2.0-nohide
+versionCode=320
+author=cx-rootkit
+description=核心考试防护单条目一键包（无隐藏）：Vector v2.2 + FocusCloak 1.1（含 FLAG_SECURE 清除、hookIme 输入法校验绕过）。不含 HMA-OSS，不做应用列表隐藏。内核模块列表只显示本条目；不含隐藏环境。
