@@ -10,6 +10,8 @@
 
 - ⭐ **推荐：整合版（隐藏其他模块 · 单条目）** → [cx_rootkit-v3.2.0-integrated.zip](https://github.com/wangziyuan609-hub/cx_rootkit/releases/latest/download/cx_rootkit-v3.2.0-integrated.zip) —— 其他依赖模块（Vector / HMA-OSS）也一起刷入，并整合成一个条目。
 - **标准版（不隐藏其他模块）** → [cx_rootkit-v3.2.0-standard.zip](https://github.com/wangziyuan609-hub/cx_rootkit/releases/latest/download/cx_rootkit-v3.2.0-standard.zip) —— 3 个模块（cx_rootkit、zygisk_vector、hma_oss_zygisk）各自可见；⚠️ 深度测试和 bug 优化做得少，**不推荐**，优先用整合版。
+- ⚠️ **全局注入版（不建议 · 按需使用）** → [cx_rootkit-v3.2.0-global.zip](https://github.com/wangziyuan609-hub/cx_rootkit/releases/latest/download/cx_rootkit-v3.2.0-global.zip) —— 内容同整合版，但**开机默认把 FocusCloak 注入全部已安装 App（全局 scope）**。**不建议**：有需要再用，可能会被应用查到。
+> 主推 **整合版**（标准版同理）：已含 **学习通内置输入法校验绕过（hookIme）** 与多机型适配；默认 FocusCloak 作用域只有 学习通 + SystemUI，**不会全局注入**。
 
 > 说明：正文第四、五节按**整合版（单条目）**描述；标准版只是不隐藏、不合并伴随模块，其余相同。源码在 [`source/`](source/)。
 ### 标准版是给谁准备的？—— 给「想用原模块」的人
@@ -17,6 +19,19 @@
 标准版主要就是给**想用原模块的人**准备的：它不隐藏、不合并任何东西，刷完后 KernelSU 里会直接显示原版的 **Vector（zygisk_vector）** 和 **HMA-OSS（hma_oss_zygisk）** 两个独立模块（外加 `cx_rootkit` 的配置脚本模块），可以单独开关、单独更新。想单独下载原模块也可以（本 Release 也附了这两个原模块包）：
 - Vector v2.2 → [Vector-v2.2-module.zip](https://github.com/wangziyuan609-hub/cx_rootkit/releases/latest/download/Vector-v2.2-module.zip)（上游：[JingMatrix/Vector](https://github.com/JingMatrix/Vector)）
 - HMA-OSS oss-179 → [HMA-OSS-oss-179-module.zip](https://github.com/wangziyuan609-hub/cx_rootkit/releases/latest/download/HMA-OSS-oss-179-module.zip)（上游：[frknkrc44/HMA-OSS](https://github.com/frknkrc44/HMA-OSS)）
+
+---
+
+### 实测案例（持续更新）
+
+| 机型 / 系统 | 结果 |
+|---|---|
+| 小米 18（最新机型） | ✅ 实测可用 |
+| ColorOS 16 / ColorOS 17 | ✅ 实测可用（ColorOS 16 开发机实测；ColorOS 17 用户反馈） |
+| 小米低版本手机 | ❌ 用不了（具体分界线还不知道，请自行实测） |
+| 华为 | ❌ 无法 Root，不在适用范围 |
+
+> 其它机型/系统欢迎 Issue 反馈，或直接私信作者。
 
 ---
 
