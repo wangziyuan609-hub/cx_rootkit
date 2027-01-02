@@ -141,7 +141,7 @@
 
 | 组件 | 版本 / 作者 | 作用 | 许可证 |
 |---|---|---|---|
-| Vector | v2.2（3080-88f8e1fa-JingMatrix-Vector，JingMatrix 的 LSPosed 分支） | Xposed/LSPosed 框架，加载 FocusCloak | GPL-3.0 |
+| Vector | v2.2（3120-7afa2b83-JingMatrix-Vector，JingMatrix 的 LSPosed 分支） | Xposed/LSPosed 框架，加载 FocusCloak | GPL-3.0 |
 | HMA-OSS | oss-179（frknkrc44） | 隐藏应用列表：让学习通枚举不到 root / 管理类 App | AGPL-3.0 |
 | ~~Simple Flag Secure~~ | ~~v10.1~~（Zygisk 模块） | **v3.2.0 起已移除**（无许可证，不再打包）；改为 FocusCloak 自写 FLAG_SECURE 清除 hook | — |
 | FocusCloak | 1.1（本项目自写） | 焦点/切屏防护、录屏重定向、黑帧替换、FLAG_SECURE 清除 | GPL-3.0（本项目） |

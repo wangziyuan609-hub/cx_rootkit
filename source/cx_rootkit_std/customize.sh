@@ -199,8 +199,35 @@ mkdir -p "$CX_ADB/modules_update" "$CX_ADB/modules" 2>/dev/null
 VEC_NEW=0
 HMA_NEW=0
 
-if [ -e "$CX_ADB/modules/zygisk_vector" ] || [ -e "$CX_ADB/modules_update/zygisk_vector" ]; then
-    cx_say "- 已存在 Vector 模块（zygisk_vector）：保留原样，不覆盖"
+# 读取 Vector 模块的 versionCode（被单条目隐藏的伴生模块是 module.prop.kit_orig）
+cx_vec_code() {
+    _f="$1/module.prop"
+    [ -f "$_f" ] || _f="$1/module.prop.kit_orig"
+    [ -f "$_f" ] || return 1
+    sed -n 's/^versionCode=//p' "$_f" 2>/dev/null | head -n 1 | tr -d '\r '
+}
+
+_vec_old_dir=""
+for _vd in "$CX_ADB/modules/zygisk_vector" "$CX_ADB/modules_update/zygisk_vector"; do
+    [ -d "$_vd" ] && _vec_old_dir="$_vd" && break
+done
+if [ -n "$_vec_old_dir" ]; then
+    _vec_old_code=$(cx_vec_code "$_vec_old_dir")
+    _vec_new_code=$(cx_vec_code "$MODPATH/payload/vector")
+    # 总包自己装的 Vector（有归属标记，或旧版隐藏伴随没有 module.prop）才允许覆盖升级；
+    # 用户自己装的可见 Vector 模块（有 module.prop、无归属标记）保持「保留原样，不覆盖」。
+    if { [ -f "$_vec_old_dir/.cx_rootkit_owned" ] || [ ! -e "$_vec_old_dir/module.prop" ]; } && [ -n "$_vec_new_code" ] && [ -n "$_vec_old_code" ] && [ "$_vec_new_code" -gt "$_vec_old_code" ] 2>/dev/null; then
+        if rm -rf "$CX_ADB/modules_update/zygisk_vector" && cp -af "$MODPATH/payload/vector" "$CX_ADB/modules_update/zygisk_vector"; then
+            VEC_NEW=1
+            cx_say "- 总包装的 Vector 是旧版（versionCode=$_vec_old_code），已换入新版（versionCode=$_vec_new_code），重启后生效"
+        else
+            cx_say "! 升级 Vector 到新版失败"
+        fi
+    elif [ -f "$_vec_old_dir/.cx_rootkit_owned" ] && [ -n "$_vec_new_code" ] && [ -n "$_vec_old_code" ] && [ "$_vec_old_code" -ge "$_vec_new_code" ] 2>/dev/null; then
+        cx_say "- 已存在 Vector 模块（zygisk_vector，versionCode=$_vec_old_code）：已是新版，保留原样"
+    else
+        cx_say "- 已存在 Vector 模块（zygisk_vector）：保留原样，不覆盖"
+    fi
 else
     if cp -af "$MODPATH/payload/vector" "$CX_ADB/modules_update/zygisk_vector"; then
         VEC_NEW=1
@@ -345,7 +372,19 @@ VEC_DIR=$(cx_pick_dir zygisk_vector)
 # HMA_DIR was resolved in section 1b (same cx_pick_dir order).
 
 if [ -n "$VEC_DIR" ]; then
-    cx_ensure_apk org.matrix.vector.manager "$VEC_DIR/manager.apk" "Vector 管理器"
+    if [ "$VEC_NEW" -eq 1 ] && pm path org.matrix.vector.manager >/dev/null 2>&1 && [ -f "$MODPATH/payload/vector/manager.apk" ]; then
+        cx_say "- 正在更新 Vector 管理器到新版（versionCode=${_vec_new_code:-?}）..."
+        out=$(pm install -r "$MODPATH/payload/vector/manager.apk" 2>&1)
+        rc=$?
+        cx_say "  pm 输出：$(printf '%s' "$out" | tr '\n' ' ' | cut -c1-240)"
+        if [ "$rc" -eq 0 ]; then
+            cx_say "- Vector 管理器更新成功"
+        else
+            cx_say "! Vector 管理器更新失败（rc=$rc）；首次开机后 service.sh 会再试"
+        fi
+    else
+        cx_ensure_apk org.matrix.vector.manager "$VEC_DIR/manager.apk" "Vector 管理器"
+    fi
 fi
 if [ -n "$HMA_DIR" ]; then
     cx_ensure_apk org.frknkrc44.hma_oss "$HMA_DIR/manager.apk" "HMA-OSS 管理器"

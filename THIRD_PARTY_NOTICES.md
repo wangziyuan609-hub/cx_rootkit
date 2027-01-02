@@ -4,7 +4,7 @@
 
 | 组件 | 版本 | 作者 / 上游仓库 | 许可证 | 用途 |
 |---|---|---|---|---|
-| Vector | v2.2（3080-88f8e1fa-JingMatrix-Vector） | JingMatrix — https://github.com/JingMatrix/Vector | GPL-3.0 | Xposed/LSPosed 框架，加载 FocusCloak |
+| Vector | v2.2（3120-7afa2b83-JingMatrix-Vector） | JingMatrix — https://github.com/JingMatrix/Vector | GPL-3.0 | Xposed/LSPosed 框架，加载 FocusCloak |
 | HMA-OSS | oss-179 | frknkrc44 — https://github.com/frknkrc44/HMA-OSS | AGPL-3.0 | 隐藏应用列表（Zygisk） |
 
 - GPL-3.0 许可证全文见本仓库根目录 `LICENSE`；Vector 的完整对应源码见上游仓库（https://github.com/JingMatrix/Vector）。
